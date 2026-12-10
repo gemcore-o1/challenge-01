@@ -1,39 +1,25 @@
-<!--
-README şablonu. Köşeli parantezli alanları doldurun ve bu açıklamayı silin.
-README Türkçe yazılır (şartname md. 3: yarışmanın resmî dili Türkçedir).
+# GemCore O1: Uçta Şerit ve Yol Segmentasyonu
 
-Aşağıdaki başlıklar, şartnamenin repoda belirtilmesini istediği bilgileri kapsar: kurulum ve çalıştırma adımları,
-başarım metriği ve gerekçesi, veri setinin niteliği, hızlandırıcıda ve CPU'da çalışan kısımlar, kullanılan üçüncü
-taraf model, veri seti ve kütüphanelerin lisansları. Jüri Heyeti'nin aradığı bilgiyi her repoda aynı yerde
-bulabilmesi için başlıkları silmeyin.
-
-Repoda ad soyad gibi kişiyi tanımlayabilecek bilgi bulunmamalıdır (şartname md. 8).
-
-Bu klasörü takimlar/<takim-adi>/ olarak kopyalayın. Klasör yapısı:
-  README.md          bu dosya
-  LICENSE            referans repodaki lisans; lisans türünü değiştirmeyin
-  degerlendir.sh     modeli test-seti/ ile çalıştırıp sonuc.json yazan betik (olcum/README.md)
-  kurulum.sh         isteğe bağlı: requirements.txt ve apt.txt dışındaki kurulum adımları (ör. model derleme)
-  src/               kart üzerinde çalışan uygulama ve çıkarım kodu
-  model/             model dosyaları (repo dışında barındırılacaksa HuggingFace/Kaggle bağlantıları indir.txt'de)
-  training/          eğitim, ince ayar ve dönüştürme betikleri
-  test-seti/         Jüri Heyeti'nin modeli test etmesi için gereken test verisi
-  requirements.txt   Python bağımlılıkları, sürümleriyle
-  apt.txt            varsa sistem paketleri, sürümleriyle
-  docs/              düzenek fotoğrafları, şemalar
--->
-
-# [Proje adı]
-
-[Bir cümlelik özet.]
+Küçük ölçekli otonom bir aracın ön kamerasından gelen görüntüde yolu ve şerit çizgilerini piksel düzeyinde ayıran, tamamen T3 Gemstone O1'in TIDL hızlandırıcısında çalışan bir segmentasyon modeli.
 
 ## Problem ve kullanım senaryosu
 
-[Çözülen problem ve uygulamanın bulut ya da bilgisayar yerine kart üzerinde (uçta) çalışmasının gerekçesi.]
+Otonom araç yarışma pistinde aracın şeridini izlemesi için her karede yolun ve şerit çizgilerinin nerede olduğunu bilmesi gerekir. Bu bilgi doğrudan direksiyon kararına girer: araç saniyede yirmi kezden fazla karar verir ve her kararın gecikmesi aracın şeritten ne kadar sapacağını belirler.
+
+Çıkarımın kartta (uçta) yapılmasının nedenleri:
+
+- **Gecikme:** Kamera → model → motor döngüsü kapalı bir kontrol döngüsüdür. Ağ üzerinden bir sunucuya gidip gelmek hem gecikme ekler hem de gecikmeyi öngörülemez yapar.
+- **Bağlantı yok:** Yarışma pistinde araca güvenilir bir ağ bağlantısı yoktur; araç kendi başına karar vermelidir.
+- **Güç ve boyut:** Araç bataryayla çalışır ve küçüktür; harici bir hızlandırıcı ya da bilgisayar taşıyamaz.
+
+Model her pikseli 7 sınıftan birine atar: arka plan, yol, düz çizgi, kesikli çizgi, yaya geçidi, hemzemin geçit, tümsek. Araçta bu çıktıdan şerit ortası ve ileri bakış hatası hesaplanır.
 
 ## Donanım düzeneği
 
-[Kullanılan kamera, mikrofon ya da sensör, model adı, bağlantı şekli (MIPI CSI, USB, I2C, kart üstü sensör vb.).]
+- **Kart:** T3 Gemstone O1 (TI AM67A, C7x DSP + MMA hızlandırıcı).
+- **Kamera:** Raspberry Pi Camera Module 3 Wide (Sony IMX708, 120° geniş açı), O1'in MIPI CSI-2 kamera bağlantısına şerit kabloyla bağlı. Görüntü kartın ISP'sinden geçer (2304×1296), 640×360'a küçültülüp modele verilir.
+- **Kamera konumu:** Aracın önünde, yerden yaklaşık 13,5 cm yükseklikte, yaklaşık 20° aşağı bakacak şekilde.
+- **Araç:** LEGO Technic motorları; motorlar Raspberry Pi Build HAT ile sürülür, Build HAT O1'e UART ile bağlıdır. Güç kaynağı LiPo batarya.
 
 ![Düzenek](docs/duzenek.jpg)
 
@@ -43,60 +29,93 @@ Referans ortam: T3 Gemstone OS Minimal v2026.1 (Ubuntu 22.04) + t3-gem-o1-edgeai
 
 Kurulum tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışmalıdır.
 
-```bash
-# Kurulum (requirements.txt, apt.txt, varsa model dosyalarının indirilmesi ve kurulum.sh)
-[komutlar]
+Referans ortamda hazır gelenler (ONNX Runtime + TIDL Execution Provider, OpenCV, NumPy) dışında ek paket gerekmez; `requirements.txt` ve `apt.txt` boştur. Derlenmiş TIDL dosyaları `model/v8_g24_tidl/` altındadır, kartta derleme yapılmaz.
 
-# Uygulamayı çalıştırma
-[komut]
+```bash
+# Kurulum: ek adım yok (requirements.txt ve apt.txt boş, model dosyaları repoda)
+
+# test-seti/ üzerinde modeli tek başına çalıştırma (repo kök dizininden; TIDL root yetkisi ister)
+cd takimlar/gemcore-o1
+sudo bash -c 'source /opt/t3-edgeai-env && python3 src/degerlendir.py --test-seti test-seti --model model/v8_g24.onnx --sonuc /tmp/sonuc.json'
+
+# Aynı çalışma yalnız CPU'da (karşılaştırma için)
+python3 src/degerlendir.py --test-seti test-seti --model model/v8_g24.onnx --sonuc /tmp/sonuc_cpu.json --cpu
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
-sudo python3 olcum/calistir.py --takim [takim-adi]
+sudo python3 olcum/calistir.py --takim gemcore-o1
 ```
 
 ## Model
 
-- **Mimari:** [ör. YOLOX-nano-lite, giriş boyutu 416×416]
-- **Model biçimi:** [ör. ONNX, TFLite]
-- **Model dosyaları:** [`model/` altında ya da HuggingFace/Kaggle bağlantısı]
-- **Görev türü:** [ör. nesne tespiti]
-- **Başarım metriği ve gerekçesi:** [ör. mAP@0.5; bu metriğin problem için neden uygun olduğu]
-- **Eğitim verisi:** [kaynağı, boyutu, içeriği, etiketleme biçimi, lisansı; kendi topladığınız veriyse nasıl toplandığı. Veri setini paylaşmak zorunlu değildir.]
-- **Test verisi:** [`test-seti/` klasöründeki verinin kaynağı, boyutu, biçimi ([Test Seti Biçimleri](https://docs.t3gemstone.org/tr/competitions/t3-gemstone-challenge/edge-ai/test-set-formats)) ve eğitim verisinden nasıl ayrıldığı]
-- **Eğitim süreci:** [ortam, süre, önemli ayarlar; betikler `training/` altında. Model eğitilmediyse ya da yalnızca ince ayar yapıldıysa belirtin.]
-- **Hızlandırıcıya derleme:** [kullanılan araç ve adımlar]
-- **Hızlandırıcıda / CPU'da çalışan kısım:** [hızlandırıcıda çalışan katmanlar ve CPU'da kalan katmanlar]
-- **Hazır model kullanıldıysa:** [kaynağı ve lisansı]
+- **Mimari:** MiniUNet: derinlemesine ayrılabilir evrişimli (depthwise separable) küçük bir U-Net, genişlik g = 24, 116.119 parametre. Giriş 640×360 BGR (0–255), çıkış 160×90 sınıf haritası (her çıkış hücresi 4×4 piksellik bir bloğa karşılık gelir). Normalizasyon (1×1 evrişim) ve ArgMax modelin içindedir.
+- **Model biçimi:** ONNX (opset 17) + TIDL 16 bit derlenmiş dosyalar.
+- **Model dosyaları:** `model/v8_g24.onnx`, `model/v8_g24_tidl/` (toplam 2,2 MB).
+- **Görev türü:** Anlamsal segmentasyon (semantic segmentation).
+- **Başarım metriği ve gerekçesi:** **mIoU** (sınıfların ortalama kesişim/birleşim oranı), 640×360 tam çözünürlükte. Aracın kararı yolun ve çizgilerin *şekline ve konumuna* dayanır; mIoU bu sınırların ne kadar doğru çizildiğini ölçer. Piksel doğruluğu yanıltıcıdır: görüntünün büyük kısmı yol olduğundan, çizgileri hiç bulamayan bir model de yüksek piksel doğruluğu alabilir. mIoU her sınıfa eşit ağırlık verdiği için ince çizgilerdeki hatayı da gösterir. Hesap ayrıntıları: model çıktısı en yakın komşu ile 640×360'a büyütülür, maskede 255 olan pikseller sayılmaz, test setinin tamamında ne etikette ne tahminde bulunan sınıflar ortalamaya girmez (bu test setinde 4 sınıf var). Kod: `src/degerlendir.py`.
+- **Eğitim verisi:** Kendi topladığımız kamera kayıtları; otonom araç pistinde araç sürülürken araç üstü kameradan alındı. Yalnız Camera Module 3 Wide kareleri: biri bir Raspberry Pi 5 üzerinde aynı kamerayla (29 Kasım 2026, 2 kayıt), diğeri O1 üzerinde (9 Aralık 2026, 3 kayıt). Durgun kareler elendikten sonra her ikinci kare alındı. Etiketler **SAM 3.1** ile metin istemli otomatik maskelerden kural tabanlı olarak sınıf haritasına çevrildi; ardından her kare **Claude Haiku** ile görsel olarak denetlendi, hatalı etiketli kareler çıkarıldı. Sonuç: eğitimde **994 kare**. Belirsiz bölgeler 255 (yok say) olarak etiketlidir. Kayıtlarda kişi bulunan kareler denetimde çıkarıldı.
+- **Test verisi:** `test-seti/`: 206 kare, segmentasyon biçiminde (`goruntuler/*.png` 640×360, `maskeler/*.png` tek kanal 8 bit, `siniflar.txt` 7 sınıf, 255 = yok say). Kareler O1 + Camera Module 3 Wide ile 9 Aralık 2026 11:10'daki ayrı bir kayıttan alındı; **bu kaydın hiçbir karesi eğitime girmedi** (ayrım kayıt düzeyinde yapıldı, aynı kayıttan komşu kareler iki tarafa dağılmadı). Etiketler eğitim verisiyle aynı yöntemle üretildi; denetimde bu kayıttan 268 karenin 62'si hatalı etiket nedeniyle çıkarıldı. Bu eleme modelin çıktısına değil, yalnız etiketin kalitesine bakılarak yapıldı.
+  - **Açıklama:** Bu kayıt geliştirme sırasında doğrulama seti olarak da kullanıldı: üç model genişliği (g = 16 / 24 / 32) arasındaki seçim ve en iyi epoch'un seçimi bu sette yapıldı. Model ağırlıkları bu veriyle hiç eğitilmedi, ama seçim bu sete göre yapıldığı için sonuç hafif iyimser olabilir.
+- **Eğitim süreci:** Dizüstü bilgisayarda (NVIDIA GPU, PyTorch). 40 epoch, yığın 16, AdamW (öğrenme oranı 2e-3, ağırlık azaltımı 1e-4), OneCycle öğrenme oranı planı, CrossEntropy kaybı (255 yok sayılır). Süre yaklaşık 10 dakika. En iyi epoch 39. Betikler `training/` altında.
+- **Hızlandırıcıya derleme:** PyTorch → ONNX (opset 17) → TIDL'e uygun hale getirme (`training/tidl/hazirla_v8.py`: kod çözücüdeki Resize katmanları eşit ölçekli 2× + kırpma yapıldı, normalizasyon 1×1 evrişime, ArgMax modelin sonuna alındı) → `onnxsim` ile sadeleştirme → TI Edge AI SDK 11.00 `tidl_tools` (AM67A) ile **16 bit** derleme. Kalibrasyon için eğitim kayıtlarından O1 kareleri kullanıldı (test karesi kullanılmadı). Derleme sonrası bilgisayarda TIDL emülasyonu ile CPU çıktısı karşılaştırıldı: piksel uyumu %99,99, nicemleme kaybı 0,001 mIoU'dan az.
+- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın **46 düğümünün tamamı** tek bir TIDL alt grafiği olarak hızlandırıcıda çalışır (`model/v8_g24_tidl/allowedNode.txt`); CPU'da kalan katman yoktur. CPU yalnız görüntünün okunması, çıktının 640×360'a büyütülmesi ve metrik hesabını yapar.
+- **Hazır model kullanıldıysa:** Kullanılmadı; model sıfırdan, önceden eğitilmiş ağırlık olmadan eğitildi.
 
 ## Sonuçlar
 
-[`olcum/calistir.py` ile `test-seti/` üzerinde elde edilen sonuçlar (`sonuc.json`).]
+`sudo python3 olcum/calistir.py --takim gemcore-o1` ile, O1 kartında, referans ortamda, `test-seti/` (206 kare) üzerinde:
 
 | | Değer |
 |---|---|
-| [Başarım metriği] | |
-| FPS | |
-| Gecikme ortalama / p95 (ms) | |
+| mIoU | **0,618** |
+| FPS | 56,2 |
+| Gecikme ortalama / p95 (ms) | 17,78 / 18,58 |
 
-[Varsa hızlandırıcılı ve yalnız CPU çalışmanın karşılaştırması: hız kazanımı, doğruluk farkı ve nedenleri.]
+Sınıf bazında IoU: arka plan 0,728 · yol 0,877 · düz çizgi 0,691 · hemzemin geçit 0,177. Piksel doğruluğu 0,899.
+
+**Hızlandırıcı ve CPU karşılaştırması** (aynı kart, aynı 206 kare, `src/degerlendir.py`, gecikme yalnız model çalıştırma süresi):
+
+| | TIDL (hızlandırıcı) | Yalnız CPU (1 iş parçacığı) |
+|---|---|---|
+| Gecikme ortalama / p95 (ms) | 17,78 / 18,58 | 527,65 / 531,00 |
+| FPS | 56,2 | 1,9 |
+| mIoU | 0,618 | 0,618 |
+
+Hızlandırıcı yaklaşık **30 kat** hızlı ve doğruluk aynı: 16 bit nicemleme bu modelde ölçülebilir bir doğruluk kaybı getirmedi. CPU ölçümü tek iş parçacığıyla yapıldı (araçtaki uygulamanın ayarı); çok iş parçacığıyla CPU daha hızlı olur ama gerçek zamanlı sınırın altında kalır.
+
+**Zayıf yön:** Hemzemin geçit sınıfı (IoU 0,177) eğitim verisinde az örneğe sahip ve test setinde de toplam pikselin %0,3'ünden azını oluşturuyor. Yol ve çizgi sınıfları aracın şerit takibi için yeterli; hemzemin geçit algısı geliştirilmesi gereken kısım.
 
 ## Demo videosu
 
-[YouTube bağlantısı (liste dışı ya da herkese açık); aynı bağlantı başvuru formunda da paylaşılır. 30–90 saniye uzunluğunda, kesintisiz ve kurgusuz canlı çalışma çekimi olmalıdır. Kart, düzenek ve modelin gerçek bir ortamda gerçek zamanlı çalışması anlaşılır biçimde gösterilmeli; test verisi olarak sunulan içeriğin modelin başarımında avantaj yaratmadığı gösterilmelidir. Anlatım ya da altyazı eklenebilir.]
+Bağlantı teslimden önce eklenecek.
 
 ## Bu yarışmadaki katkı
 
-[Proje önceki bir çalışmadan (TEKNOFEST vb.) türetildiyse: önceki çalışma neydi ve bu yarışma süresinde ne yapıldı (O1'e taşıma, hızlandırıcıya uyarlama, yeni model vb.). Yeni bir projeyse "Proje bu yarışma için geliştirilmiştir." yazın.]
+Takım bu çalışmaya, MEB otonom araç yarışmasına hazırlık için Raspberry Pi 5 üzerinde CPU'da çalışan bir şerit takibi sistemiyle başladı. MiniUNet mimarisi ve eğitim betiğinin ilk hali o çalışmadan gelir. O sistemde model CPU'da çalışıyordu ve O1'e özgü bir şey yoktu.
+
+Bu yarışma süresinde (Kasım–Aralık 2026) yapılanlar:
+
+- Sistemin T3 Gemstone O1'e taşınması; modelin TIDL hızlandırıcısına uyarlanması: Resize katmanlarının eşit ölçeğe çevrilmesi, normalizasyonun ve ArgMax'in modele gömülmesi, böylece ağın tamamının tek alt grafikte hızlandırıcıda çalışması.
+- Camera Module 3 Wide'ın (IMX708) O1'de ISP ve otomatik pozlamayla çalıştırılması ve renk sırası sorunlarının giderilmesi.
+- O1 ve yeni kamerayla yeni veri toplanması, SAM 3.1 + Claude Haiku denetimli otomatik etiketleme hattının kurulması.
+- Yeni kameraya göre yeni modellerin (v8, üç genişlik) eğitilmesi, derlenmesi ve kartta ölçülmesi; bu repodaki model bu çalışmanın sonucudur.
+- LEGO Build HAT motor sürücüsünün O1'e bağlanması ve aracın kartta çalışan modelle sürüş denemeleri.
 
 ## Kullanılan yapay zekâ araçları
 
-[Geliştirmede kullanılan yapay zekâ asistanları ve ne için kullanıldıkları. Kullanılmadıysa "Kullanılmadı." yazın.]
+- **Claude Code (Anthropic):** Kod yazma ve hata ayıklama (veri hazırlama, eğitim, TIDL derleme, değerlendirme betikleri, araç sürüş kodu), kartta ölçümlerin yapılması ve sonuçların incelenmesi, bu README'nin taslağı. Kararlar ve doğrulama takımındır.
+- **SAM 3.1 (Meta):** Eğitim ve test karelerinin otomatik maskelerinin üretilmesi (yalnız etiketleme; modelin içinde yok).
+- **Claude Haiku (Anthropic):** Otomatik etiketlerin kare kare görsel denetimi ve hatalı etiketli karelerin ayıklanması.
 
 ## Takım ve lisans
 
-- **Takım:** [takım adı]
-- **Takım Kaptanı:** [GitHub kullanıcı adı]
+- **Takım:** gemcore-o1
+- **Takım Kaptanı:** Selim419
 - **Üyeler:** [GitHub kullanıcı adları]
 - **Danışman:** [var / yok; lise takımları için zorunludur]
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
-- **Üçüncü taraf model, veri seti ve kütüphaneler:** [adı, kaynağı, lisansı]
+- **Üçüncü taraf model, veri seti ve kütüphaneler:**
+  - ONNX Runtime + TIDL Execution Provider, TI Edge AI SDK 11.0 (`tidl_tools`): Texas Instruments, referans ortamın parçası, TI lisans koşulları.
+  - OpenCV (Apache 2.0), NumPy (BSD 3-Clause), PyTorch (BSD 3-Clause, yalnız eğitimde), onnx / onnxsim (Apache 2.0, yalnız derlemede).
+  - SAM 3.1 (Meta): yalnız etiket üretiminde kullanıldı, Meta'nın lisans koşulları; model ya da ağırlıkları bu repoda yok.
+  - Camera Module 3 Wide için O1 sürücü/ISP ayarları: T3 Gemstone forumunda paylaşılan topluluk portu (`gemstone-o1-imx708`); yalnız kartın kamera kurulumunda kullanıldı, bu repoda yok.
+  - Veri seti: üçüncü taraf veri seti kullanılmadı; tüm veri takımın kendi kaydıdır.

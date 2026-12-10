@@ -108,8 +108,8 @@ Takım aynı dönemde (Kasım–Aralık 2026) MEB otonom araç yarışmasına da
 
 - **Takım:** gemcore-o1
 - **Takım Kaptanı:** Selim419
-- **Üyeler:** [GitHub kullanıcı adları]
-- **Danışman:** [var / yok; lise takımları için zorunludur]
+- **Üyeler:** Selim419, ardaozirmak
+- **Danışman:** var (ozgur79)
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
 - **Üçüncü taraf model, veri seti ve kütüphaneler:**
   - ONNX Runtime + TIDL Execution Provider, TI Edge AI SDK 11.0 (`tidl_tools`): Texas Instruments, referans ortamın parçası, TI lisans koşulları.

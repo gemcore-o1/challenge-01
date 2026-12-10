@@ -21,7 +21,7 @@ Model her pikseli 7 sınıftan birine atar: arka plan, yol, düz çizgi, kesikli
 - **Kamera konumu:** Aracın önünde, yerden yaklaşık 13,5 cm yükseklikte, yaklaşık 20° aşağı bakacak şekilde.
 - **Araç:** LEGO Technic motorları; motorlar Raspberry Pi Build HAT ile sürülür, Build HAT O1'e UART ile bağlıdır. Güç kaynağı LiPo batarya.
 
-![Düzenek](docs/duzenek.jpg)
+Düzenek fotoğrafı `docs/` klasörüne eklenecek.
 
 ## Kurulum ve çalıştırma
 

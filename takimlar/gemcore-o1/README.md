@@ -90,9 +90,7 @@ Bağlantı teslimden önce eklenecek.
 
 ## Bu yarışmadaki katkı
 
-Takım bu çalışmaya, MEB otonom araç yarışmasına hazırlık için Raspberry Pi 5 üzerinde CPU'da çalışan bir şerit takibi sistemiyle başladı. MiniUNet mimarisi ve eğitim betiğinin ilk hali o çalışmadan gelir. O sistemde model CPU'da çalışıyordu ve O1'e özgü bir şey yoktu.
-
-Bu yarışma süresinde (Kasım–Aralık 2026) yapılanlar:
+Takım aynı dönemde (Kasım–Aralık 2026) MEB otonom araç yarışmasına da hazırlanıyor. MiniUNet mimarisi, eğitim betiği ve Raspberry Pi 5 kayıtlarının bir kısmı o çalışmayla ortaktır; Pi 5'te model CPU'da çalışıyordu. O1'e özgü kısımlar bu yarışma için yapıldı:
 
 - Sistemin T3 Gemstone O1'e taşınması; modelin TIDL hızlandırıcısına uyarlanması: Resize katmanlarının eşit ölçeğe çevrilmesi, normalizasyonun ve ArgMax'in modele gömülmesi, böylece ağın tamamının tek alt grafikte hızlandırıcıda çalışması.
 - Camera Module 3 Wide'ın (IMX708) O1'de ISP ve otomatik pozlamayla çalıştırılması ve renk sırası sorunlarının giderilmesi.
